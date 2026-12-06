@@ -81,12 +81,15 @@ The default build is CPU-only. `LITTLEBIT_CUDA=ON`, `LITTLEBIT_METAL=ON` and `LI
 ```sh
 python convert_littlebit_to_gguf.py checkpoints/littlebit --outfile model.gguf \
     --embd-type q8_0 --validate 5
-build/bin/llama-cli -m model.gguf -ngl 0 -t 4 -c 512 --single-turn -p 'Once upon a time' -n 32
+build/bin/llama-cli -m model.gguf -ngl 0 -t 4 -c 512 --single-turn -p 'Once upon a time' -n 32 \
+    --chat-template "{% for m in messages %}{{ m['content'] }}{% endfor %}"
 ```
+
+The pinned `llama-cli` always runs as a chat. Without `--chat-template`, it wraps the prompt in the model's chat template, and the output is a reply instead of a continuation of the text. The template above passes the prompt through unchanged.
 
 By default the rank is padded in both `lb_u` and `lb_v` (GGUF format version 1). `--unpadded-v` stores `lb_v` at the true rank and writes format version 2, which saves the padding in `lb_v`; the loader pads the latent at run time. When every rank is already a multiple of 128 both layouts are the same bytes and the file stays at version 1. The loader reads both versions and refuses any other. The layout is specified in [the format notes](docs/FORMAT.md#gguf-layout), including the reserved layout for mixture-of-experts tensors, which this repository does not implement yet. `--model-name` sets `general.name`; the default is `LittleBit <family> <size>`, where the size counts the dense weights.
 
-The converter reads `littlebit_config.json` or the fields in `config.json`. Older checkpoints can supply `--eff-bit`, `--residual` or `--no-residual`, and `--use-itq` when needed. `--embd-type` and `--output-type` accept `f16`, `q8_0`, `q6_k`, and `q4_k`. The output defaults to the embedding type. Tied embeddings remain shared when the effective embedding and output types match. Aligned K types require the compiled `libggml-base.so`. When the row width is incompatible, the converter prints a notice and uses the same fallback types as the pinned `llama-quantize`: Q4_K becomes Q5_0, and Q6_K becomes Q8_0. If the width also fails the smaller block alignment, the converter uses F16. Qwen2.5-0.5B uses the fallback at width 896. SmolLM2-135M is out of scope because its 576-wide projections fail the 128-column input alignment.
+The converter reads `littlebit_config.json` or the fields in `config.json`. Older checkpoints can supply `--eff-bit`, `--residual` or `--no-residual`, and `--use-itq` when needed. `--embd-type` and `--output-type` accept `f16`, `q8_0`, `q6_k`, and `q4_k`. The output defaults to the embedding type. Tied embeddings remain shared when the effective embedding and output types match. Aligned K types require the compiled `libggml-base.so` (`libggml-base.dylib` on macOS). When the row width is incompatible, the converter prints a notice and uses the same fallback types as the pinned `llama-quantize`: Q4_K becomes Q5_0, and Q6_K becomes Q8_0. If the width also fails the smaller block alignment, the converter uses F16. Qwen2.5-0.5B uses the fallback at width 896. SmolLM2-135M is out of scope because its 576-wide projections fail the 128-column input alignment.
 
 The synthetic generator applies Dual-SVID initialization to a local Hugging Face checkpoint or model ID. It supports `--residual` and `--no-residual`. Synthetic checkpoints are for arithmetic and runtime checks. Their language-model quality reflects initialization without training.
 
