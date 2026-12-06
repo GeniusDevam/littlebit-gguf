@@ -8,7 +8,14 @@ import torch
 from safetensors.torch import load_file, save_file
 from tiny_model import make_tiny_littlebit, make_tiny_model
 
-from convert_littlebit_to_gguf import Q, dense_type, gguf, main
+from convert_littlebit_to_gguf import (
+    Q,
+    dense_type,
+    ggml_base_name,
+    gguf,
+    k_quantizer,
+    main,
+)
 from littlebit import (
     PathFactors,
     fp16_scale,
@@ -222,6 +229,19 @@ def test_k_quant_fallback(
             f"output.weight: width 128 is incompatible with {output_arg.upper()}; using {output_type.name}"
             in notices
         )
+
+
+@pytest.mark.parametrize(
+    ("platform", "name"),
+    [("linux", "libggml-base.so"), ("darwin", "libggml-base.dylib")],
+)
+def test_k_quant_library_name_follows_platform(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, platform: str, name: str
+) -> None:
+    assert ggml_base_name(platform) == name
+    monkeypatch.setattr("sys.platform", platform)
+    with pytest.raises(ValueError, match=re.escape(str(tmp_path / name))):
+        k_quantizer(Q.Q4_K, tmp_path)
 
 
 @pytest.mark.parametrize("requested", [Q.Q4_K, Q.Q6_K, Q.Q8_0])

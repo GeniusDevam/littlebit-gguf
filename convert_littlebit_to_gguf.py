@@ -57,8 +57,12 @@ def dense_type(name: str, width: int, requested: Q) -> Q:
     return fallback
 
 
+def ggml_base_name(platform: str) -> str:
+    return "libggml-base.dylib" if platform == "darwin" else "libggml-base.so"
+
+
 def k_quantizer(qtype: Q, binary_dir: Path) -> Callable[..., int]:
-    lib_path = binary_dir / "libggml-base.so"
+    lib_path = binary_dir / ggml_base_name(sys.platform)
     try:
         lib = ctypes.CDLL(str(lib_path))
     except OSError as exc:
